@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>2D Fighting Game – Animated Sprites</title>
+
+<style>
+body { margin:0; overflow-y: scroll; background:black; font-family:sans-serif }
+#ui {
+ position:absolute; top:10px; width:100%;
+ display:flex; justify-content:space-between;
+ padding:0 40px; color:white;
+}
+.bar { width:220px; height:25px; background:#333 }
+.hp { height:100%; background:#0f0; width:100%; transition:width 0.3s }
+#timer { font-size:28px }
+#text {
+ position:absolute; inset:0; display:none;
+ align-items:center; justify-content:center;
+ font-size:48px; color:yellow; text-shadow:2px 2px 4px black
+}
+#charSelect {
+ position:absolute; inset:0; background:rgba(0,0,0,0.95);
+ display:flex; flex-direction:column; align-items:center;
+ justify-content:center; color:white; z-index:10
+}
+#charSelect h1 { margin-bottom:40px; font-size:42px; color:#f90 }
+.players { display:flex; gap:80px }
+.playerSelect { text-align:center }
+.playerSelect h2 { margin-bottom:20px; color:#4af }
+.charGrid { display:grid; grid-template-columns:1fr 1fr; gap:15px }
+.charCard {
+ width:140px; padding:15px; background:#222; border:3px solid #444;
+ cursor:pointer; transition:all 0.2s; border-radius:8px
+}
+.charCard:hover { border-color:#f90; transform:scale(1.05) }
+.charCard.selected { border-color:#0f0; background:#333 }
+.charCard h3 { margin:0 0 10px; color:#fff }
+.charCard .stats { font-size:12px; color:#aaa }
+#startBtn {
+ margin-top:40px; padding:15px 40px; font-size:24px;
+ background:#0a0; color:white; border:none; border-radius:8px;
+ cursor:pointer; font-weight:bold
+}
+#startBtn:hover { background:#0c0 }
+#startBtn:disabled { background:#444; cursor:not-allowed }
+</style>
+</head>
+
+<body>
+
+<div id="charSelect">
+ <h1>🥊 CHOOSE YOUR FIGHTER 🥊</h1>
+ <div class="players">
+  <div class="playerSelect">
+   <h2>PLAYER 1</h2>
+   <div class="charGrid" id="p1chars"></div>
+  </div>
+  <div class="playerSelect">
+   <h2>PLAYER 2</h2>
+   <div class="charGrid" id="p2chars"></div>
+  </div>
+ </div>
+ <button id="startBtn" disabled>START FIGHT</button>
+</div>
+
+<div id="ui">
+ <div class="bar"><div id="p1hp" class="hp"></div></div>
+ <div id="timer">60</div>
+ <div class="bar"><div id="p2hp" class="hp"></div></div>
+</div>
+
+<div id="text"></div>
+<canvas></canvas>
+
+<script>
+// ================= SETUP =================
+const canvas = document.querySelector("canvas");
+const c = canvas.getContext("2d");
+canvas.width = 2000;
+canvas.height = 576;
+
+const gravity = 0.8;
+
+// ================= BACKGROUND =================
+const background = new Image();
+background.src = './gaf.png'; // Replace with your background image path
+
+// ================= HERO STATS =================
+const HEROES = {
+ wizard: { 
+  name: "Wizard",
+  hp: 130,
+  damage: 3,
+  heavyDamage: 3,
+  skillDamage: 0.1,
+  hasFireball: true,
+  fireballSprite: {
+   imageSrc: './Fire Worm/sprites/Fire Ball/Move.png',
+   frames: 4
+  },
+  sprites: {
+   idle: { imageSrc: './Evil Wizard/sprites/Idle.png', frames: 8 },
+   run: { imageSrc: './Evil Wizard/sprites/Move.png', frames: 8 },
+   jump: { imageSrc: './Evil Wizard/sprites/Move.png', frames: 8 },
+   fall: { imageSrc: './Evil Wizard/sprites/Move.png', frames: 8 },
+   attack: { imageSrc: './Evil Wizard/sprites/Attack.png', frames: 8 },
+   heavyAttack: { imageSrc: './Evil Wizard/sprites/Attack.png', frames: 8 },
+   takeHit: { imageSrc: './Evil Wizard/sprites/Take Hit.png', frames: 4 },
+   death: { imageSrc: './Evil Wizard/sprites/Death.png', frames: 5 }
+  }
+ },
+ warrior: { 
+  name: "Warrior",
+  hp: 200,
+  damage: 0.3,
+  heavyDamage: 0.4,
+  skill2Damage: 0.4,
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './Medieval Warrior Pack 3/Sprites/Idle.png', frames: 10 },
+   run: { imageSrc: './Medieval Warrior Pack 3/Sprites/Run.png', frames: 6 },
+   jump: { imageSrc: './Medieval Warrior Pack 3/Sprites/Jump.png', frames: 2 },
+   fall: { imageSrc: './Medieval Warrior Pack 3/Sprites/Fall.png', frames: 2 },
+   attack: { imageSrc: './Medieval Warrior Pack 3/Sprites/Attack1.png', frames: 4 },
+   heavyAttack: { imageSrc: './Medieval Warrior Pack 3/Sprites/Attack2.png', frames: 4 },
+   skill2: { imageSrc: './Medieval Warrior Pack 3/Sprites/Attack3.png', frames: 5},
+   takeHit: { imageSrc: './Medieval Warrior Pack 3/Sprites/Get Hit.png', frames: 3 },
+   death: { imageSrc: './Medieval Warrior Pack 3/Sprites/Death.png', frames: 9 }
+  }
+ },
+ ninja: { 
+  name: "Ninja",
+  hp: 150,
+  damage:2,
+  heavyDamage: 3,
+  hasFireball: false,
+  flipSprite: true, // Ninja sprites face left by default, need to flip
+  sprites: {
+   idle: { imageSrc: './public/il.png', frames: 4 },
+   run: { imageSrc: './public/ir.png', frames: 8 },
+   jump: { imageSrc: './public/ij.png', frames: 2 },
+   fall: { imageSrc: './public/if.png', frames: 2 },
+   attack: { imageSrc: './public/at.png', frames: 4 },
+   heavyAttack: { imageSrc: './public/at2.png', frames: 4 },
+   takeHit: { imageSrc: './public/it.png', frames: 3 },
+   death: { imageSrc: './public/kenji/Death.png', frames: 7 }
+  }
+ },
+ Worm: { 
+  name: "Worm",
+  hp: 160,
+  damage: 2.5,
+  heavyDamage:2.5,
+  skillDamage: 0.1,
+  hasFireball: true,
+  fireballSprite: {
+    imageSrc: './Fire Worm/sprites/Fire Ball/Move.png',
+   frames: 6  
+  },
+  sprites: {
+   idle: { imageSrc: './Fire Worm/Sprites/Worm/Idle.png', frames: 9 },
+   run: { imageSrc: './Fire Worm/Sprites/Worm/Walk.png', frames: 9 },
+   jump: { imageSrc: './Fire Worm/Sprites/Worm/Walk.png', frames: 9 },
+   fall: { imageSrc: './Fire Worm/Sprites/Worm/Walk.png', frames: 9 },
+   attack: { imageSrc: './Fire Worm/Sprites/Worm/Attack.png', frames: 16 },
+   heavyAttack: { imageSrc: './Fire Worm/Sprites/Worm/Attack.png', frames: 16 },
+   takeHit: { imageSrc: './Fire Worm/Sprites/Worm/Get Hit.png', frames: 3 },
+   death: { imageSrc: './Fire Worm/Sprites/Worm/Death.png', frames: 8 }
+  }
+ },
+ God: { 
+  name: "Godlight",
+  hp: 160,
+  damage: 2.5,
+  heavyDamage:2.5,
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './public/sprites/IDLE.png', frames: 10 },
+   run: { imageSrc: './public/sprites/RUN.png', frames: 16 },
+   jump: { imageSrc: './public/sprites/IDLE.png', frames: 10 },
+   fall: { imageSrc: './public/sprites/IDLE.png', frames: 10 },
+   attack: { imageSrc: './public/sprites/ATTACK 1.png', frames: 7 },
+   heavyAttack: { imageSrc: './public/sprites/ATTACK 1.png', frames: 7 },
+   takeHit: { imageSrc: './public/sprites/HURT.png', frames: 4},
+   death: { imageSrc: './public/sprites/IDLE.png', frames: 10 }
+  }
+ },
+  Killer: { 
+  name: "Goerge",
+  hp: 190,
+  damage: 0.4,
+  heavyDamage: 0.4,
+  skill2Damage: 0.5,
+  skill3Damage: 0.5,
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './Sprites/Idle.png', frames: 8},
+   run: { imageSrc: './Sprites/Run.png', frames: 8 },
+   jump: { imageSrc: './Sprites/Jump.png', frames: 2 },
+   fall: { imageSrc: './Sprites/Fall.png', frames: 2 },
+   attack: { imageSrc: './Sprites/Attack1.png', frames: 4 },
+   heavyAttack: { imageSrc: './Sprites/Attack2.png', frames: 4 },
+   skill2: { imageSrc: './Sprites/Attack3.png', frames: 4},
+   skill3: { imageSrc: './Sprites/Attack4.png', frames: 4},
+   takeHit: { imageSrc: './Sprites/Take Hit.png', frames: 4 },
+   death: { imageSrc: './Sprites/Death.png', frames: 6 }
+  }
+ },
+ Samurai: { 
+  name: "Mack",
+  hp: 160,
+  damage: 2,
+  heavyDamage: 2,
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './public/samuraiMack/Idle.png', frames: 8 },
+   run: { imageSrc: './public/samuraiMack/Run.png', frames: 8 },
+   jump: { imageSrc: './public/samuraiMack/Jump.png', frames: 2 },
+   fall: { imageSrc: './public/samuraiMack/Fall.png', frames: 2 },
+   attack: { imageSrc: './public/samuraiMack/Attack1.png', frames: 6},
+   heavyAttack: { imageSrc: './public/samuraiMack/attack2.png', frames:6 },
+   takeHit: { imageSrc: './public/samuraiMack/Take Hit.png', frames: 4 },
+   death: { imageSrc: './public/samuraiMack/Death.png', frames: 6}
+  }
+ },
+ Hutress: { 
+  name: "Huntress",
+  hp: 100,
+  damage: 0.4,
+  heavyAttack:0.5,
+  skillDamage: 0.2,
+  skill2Damage: 0.5,
+
+  hasFireball: true,
+  fireballSprite: {
+    imageSrc: './Huntress/Sprites/Spear move.png',
+   frames: 6  
+  },
+  sprites: {
+   idle: { imageSrc: './Huntress/Sprites/Idle.png', frames: 8 },
+   run: { imageSrc: './Huntress/Sprites/Run.png', frames: 8},
+   jump: { imageSrc: './Huntress/Sprites/Jump.png', frames: 2},
+   fall: { imageSrc: './Huntress/Sprites/Fall.png', frames: 2},
+   attack: { imageSrc: './Huntress/Sprites/Attack1.png', frames: 5 },
+   heavyAttack: { imageSrc: './Huntress/Sprites/Attack2.png', frames:5 },
+   skill2: { imageSrc: './Huntress/Sprites/Attack3.png', frames: 7},
+   takeHit: { imageSrc: './Huntress/Sprites/Take Hit.png', frames: 3 },
+   death: { imageSrc: './Huntress/Sprites/Death.png', frames: 8 }
+  }
+ },
+ Hero: { 
+  name: "knight",
+  hp: 190,
+  damage: 1,
+  heavyDamage: 1,
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './Hero knight 2/Sprites/Idle.png', frames: 11 },
+   run: { imageSrc: './Hero knight 2/Sprites/Run.png', frames: 8},
+   jump: { imageSrc: './Hero knight 2/Sprites/Jump.png', frames: 4 },
+   fall: { imageSrc: './Hero knight 2/Sprites/Fall.png', frames: 4},
+   attack: { imageSrc: './Hero knight 2/Sprites/Attack.png', frames: 6},
+   heavyAttack: { imageSrc: './Hero knight 2/Sprites/Dash.png', frames:4 },
+   takeHit: { imageSrc: './Hero knight 2/Sprites/Take Hit.png', frames: 4 },
+   death: { imageSrc: './Hero knight 2/Sprites/Death.png', frames: 9}
+  }
+ },
+  Martial: { 
+  name: "Hero",
+  hp: 170,
+  damage: 0.5,
+  heavyAttack:0.6,
+  skill2Damage: 0.7,
+
+  hasFireball: false,
+  sprites: {
+   idle: { imageSrc: './Martial Hero 3/Sprite/Idle.png', frames: 10 },
+   run: { imageSrc: './Martial Hero 3/Sprite/Run.png', frames: 8},
+   jump: { imageSrc: './Martial Hero 3/Sprite/Going up.png', frames: 3},
+   fall: { imageSrc: './Martial Hero 3/Sprite/Going Down.png', frames: 3},
+   attack: { imageSrc: './Martial Hero 3/Sprite/Attack1.png', frames: 7 },
+   heavyAttack: { imageSrc: './Martial Hero 3/Sprite/Attack2.png', frames:6},
+   skill2: { imageSrc: './Martial Hero 3/Sprite/Attack3.png', frames: 9},
+   takeHit: { imageSrc: './Martial Hero 3/Sprite/Take Hit.png', frames: 3 },
+   death: { imageSrc: './Martial Hero 3/Sprite/Death.png', frames: 11 }
+  }
+ },
+};
+
+let selectedP1 = null;
+let selectedP2 = null;
+
+// ================= PROJECTILE =================
+class Fireball {
+ constructor(x, y, dir, damage, fireballData) {
+  this.x = x;
+  this.y = y;
+  this.dir = dir;
+  this.damage = damage;
+  this.speed = 8;
+  this.size = 40;
+  this.frame = 0;
+  this.frameCount = 0;
+  this.sprite = new Image();
+  this.sprite.src = fireballData.imageSrc;
+  this.frames = fireballData.frames;
+  this.loaded = false;
+  this.sprite.onload = () => this.loaded = true;
+ }
+ update() {
+  this.x += this.speed * this.dir;
+  
+  // Draw fireball
+  if (this.loaded) {
+   const frameWidth = this.sprite.width / this.frames;
+   const frameHeight = this.sprite.height;
+   
+   c.save();
+   if (this.dir === -1) {
+    c.scale(-1, 1);
+    c.drawImage(
+     this.sprite,
+     this.frame * frameWidth,
+     0,
+     frameWidth,
+     frameHeight,
+     -this.x - this.size,
+     this.y - this.size / 2,
+     this.size,
+     this.size
+    );
+   } else {
+    c.drawImage(
+     this.sprite,
+     this.frame * frameWidth,
+     0,
+     frameWidth,
+     frameHeight,
+     this.x,
+     this.y - this.size / 2,
+     this.size,
+     this.size
+    );
+   }
+   c.restore();
+   
+   // Animate
+   this.frameCount++;
+   if (this.frameCount % 5 === 0) {
+    this.frame = (this.frame + 1) % this.frames;
+   }
+  } 
+ }
+ hit(target) {
+  return (
+   this.x > target.x &&
+   this.x < target.x + target.w &&
+   this.y > target.y &&
+   this.y < target.y + target.h
+  );
+ }
+}
+
+// ================= SPRITE CLASS =================
+class Sprite {
+ constructor(imageSrc, frames) {
+  this.image = new Image();
+  this.image.src = imageSrc;
+  this.frames = frames;
+  this.framesCurrent = 0;
+  this.framesElapsed = 0;
+  this.framesHold = 8;
+  this.loaded = false;
+  this.image.onload = () => this.loaded = true;
+ }
+}
+
+// ================= PLAYER =================
+class Fighter {
+ constructor(x, stats, hpId, facing = 1) {
+  this.x = x;
+  this.y = 0;
+  this.w =200;
+  this.h = 250;
+  this.vx = 0;
+  this.vy = 0;
+  this.stats = stats;
+  this.hp = stats.hp;
+  this.maxHp = stats.hp;
+  this.bar = document.getElementById(hpId);
+  this.facing = facing;
+  this.flipSprite = stats.flipSprite || false;
+  
+  this.state = 'idle';
+  this.sprites = {};
+  
+  // Load all sprites
+  for (let key in stats.sprites) {
+   this.sprites[key] = new Sprite(stats.sprites[key].imageSrc, stats.sprites[key].frames);
+  }
+
+  this.attacking = false;
+  this.attackTimer = 0;
+  this.attackDamage = 0;
+  this.dead = false;
+  this.hitStun = 0;
+ }
+
+ jump() {
+  if (this.vy === 0 && !this.attacking && !this.dead) this.vy = -15;
+ }
+
+ attack(dmg, skillType = 'attack') {
+  if (this.attacking || this.dead) return;
+  this.attacking = true;
+  this.attackTimer = 12;
+  this.attackDamage = dmg;
+  
+  if (skillType === 'skill3') {
+   this.state = 'skill3';
+  }else if (skillType === 'skill2'){
+    this.state = 'skill2'
+  } else if (dmg === this.stats.heavyDamage) {
+   this.state = 'heavyAttack';
+  } else {
+   this.state = 'attack';
+  }
+ }
+
+ take(dmg) {
+  if (this.dead) return;
+  this.hp = Math.max(0, this.hp - dmg);
+  this.bar.style.width = (this.hp / this.maxHp * 100) + "%";
+  this.hitStun = 15;
+  this.state = 'takeHit';
+  
+  if (this.hp <= 0) {
+   this.dead = true;
+   this.state = 'death';
+  }
+ }
+
+ update() {
+  if (this.hitStun > 0) {
+   this.hitStun--;
+   if (this.hitStun === 0 && !this.dead) {
+    this.state = 'idle';
+   }
+  }
+
+  if (!this.dead) {
+   this.vy += gravity;
+   this.x += this.vx;
+   this.y += this.vy;
+
+   if (this.y + this.h >= canvas.height) {
+    this.y = canvas.height - this.h;
+    this.vy = 0;
+   }
+
+   // Update state based on movement
+   if (!this.attacking && this.hitStun === 0) {
+    if (this.vy < 0) this.state = 'jump';
+    else if (this.vy > 0) this.state = 'fall';
+    else if (this.vx !== 0) this.state = 'run';
+    else this.state = 'idle';
+   }
+  }
+
+  // DRAW CHARACTER
+  const sprite = this.sprites[this.state];
+  if (sprite && sprite.loaded) {
+   const frameWidth = sprite.image.width / sprite.frames;
+   const frameHeight = sprite.image.height;
+   
+   c.save();
+   
+   // Determine if we need to flip
+   let shouldFlip = this.facing === -1;
+   if (this.flipSprite) {
+    shouldFlip = !shouldFlip; // Invert flip for ninja
+   }
+   
+   if (shouldFlip) {
+    c.scale(-1, 1);
+    c.drawImage(
+     sprite.image,
+     sprite.framesCurrent * frameWidth,
+     0,
+     frameWidth,
+     frameHeight,
+     -this.x - this.w,
+     this.y,
+     this.w,
+     this.h
+    );
+   } else {
+    c.drawImage(
+     sprite.image,
+     sprite.framesCurrent * frameWidth,
+     0,
+     frameWidth,
+     frameHeight,
+     this.x,
+     this.y,
+     this.w,
+     this.h
+    );
+   }
+   c.restore();
+   
+   // Animate frames
+   sprite.framesElapsed++;
+   if (sprite.framesElapsed % sprite.framesHold === 0) {
+    if (sprite.framesCurrent < sprite.frames - 1) {
+     sprite.framesCurrent++;
+    } else {
+     sprite.framesCurrent = 0;
+     if (this.state === 'death') {
+      sprite.framesCurrent = sprite.frames - 1;
+     }
+    }
+   }
+  }
+
+  // ATTACK BOX (Visual indicator - optional, can be removed)
+  if (this.attacking) {
+   const ax = this.facing === 1 ? this.x + this.w : this.x - 10;
+   // Removed visual attack box
+   this.attackTimer--;
+   if (this.attackTimer <= 0) {
+    this.attacking = false;
+    this.state = 'idle';
+   }
+  }
+ }
+}
+
+// ================= GAME OBJECTS =================
+let p1, p2;
+const fireballs = [];
+const keys = {};
+
+// ================= CHARACTER SELECT =================
+function initCharSelect() {
+ const p1chars = document.getElementById('p1chars');
+ const p2chars = document.getElementById('p2chars');
+ const startBtn = document.getElementById('startBtn');
+ 
+ Object.entries(HEROES).forEach(([key, hero]) => {
+  // Player 1 cards
+  const card1 = document.createElement('div');
+  card1.className = 'charCard';
+  card1.innerHTML = `
+   <h3>${hero.name}</h3>
+   <div class="stats">
+    HP: ${hero.hp}<br>
+    Light: ${hero.damage}<br>
+    Heavy: ${hero.heavyDamage}<br>
+    Skill: ${hero.skillDamage}
+   </div>
+  `;
+  card1.onclick = () => {
+   document.querySelectorAll('#p1chars .charCard').forEach(c => c.classList.remove('selected'));
+   card1.classList.add('selected');
+   selectedP1 = key;
+   checkStart();
+  };
+  p1chars.appendChild(card1);
+  
+  // Player 2 cards
+  const card2 = document.createElement('div');
+  card2.className = 'charCard';
+  card2.innerHTML = card1.innerHTML;
+  card2.onclick = () => {
+   document.querySelectorAll('#p2chars .charCard').forEach(c => c.classList.remove('selected'));
+   card2.classList.add('selected');
+   selectedP2 = key;
+   checkStart();
+  };
+  p2chars.appendChild(card2);
+ });
+ 
+ function checkStart() {
+  startBtn.disabled = !(selectedP1 && selectedP2);
+ }
+ 
+ startBtn.onclick = () => {
+  document.getElementById('charSelect').style.display = 'none';
+  startGame();
+ };
+}
+
+function startGame() {
+ p1 = new Fighter(150, HEROES[selectedP1], "p1hp", 1);
+ p2 = new Fighter(800, HEROES[selectedP2], "p2hp", -1);
+ 
+ // Make players face each other
+ updateFacing();
+ animate();
+}
+
+function updateFacing() {
+ if (p1 && p2) {
+  if (p1.x < p2.x) {
+   p1.facing = 1;
+   p2.facing = -1;
+  } else {
+   p1.facing = -1;
+   p2.facing = 1;
+  }
+ }
+}
+
+initCharSelect();
+
+// ================= INPUT =================
+window.onkeydown = e => {
+ keys[e.key.toLowerCase()] = true;
+
+ if (!p1 || !p2) return;
+
+ const k = e.key.toLowerCase();
+
+ // Player 1
+ if (k === "w") p1.jump();
+ if (k === "e") p1.attack(p1.stats.damage);
+ if (k === "q") p1.attack(p1.stats.heavyDamage);
+ if (k === "s" && p1.stats.hasFireball)
+  fireballs.push(new Fireball(p1.x + p1.w, p1.y + 80, 1, p1.stats.skillDamage, p1.stats.fireballSprite));
+ if (k === "r" && p1.stats.skill2Damage)
+  p1.attack(p1.stats.skill2Damage, 'skill2');
+if (k === "f" && p1.stats.skill3Damage)
+  p1.attack(p1.stats.skill3Damage, 'skill3');
+
+ // Player 2
+ if (e.key === "i") p2.jump();
+ if (e.key === "u") p2.attack(p2.stats.damage);
+ if (e.key === "o") p2.attack(p2.stats.heavyDamage);
+ if (e.key === "k" && p2.stats.hasFireball)
+  fireballs.push(new Fireball(p2.x, p2.y + 80, -1, p2.stats.skillDamage, p2.stats.fireballSprite));
+ if (e.key === "y" && p2.stats.skill2Damage)
+  p2.attack(p2.stats.skill2Damage, 'skill2');
+if (e.key === "h" && p2.stats.skill3Damage)
+  p2.attack(p2.stats.skill3Damage, 'skill3');
+};
+
+window.onkeyup = e => keys[e.key.toLowerCase()] = false;
+
+// ================= TIMER =================
+let time = 60;
+setInterval(() => {
+ if (time > 0 && p1 && p2 && !p1.dead && !p2.dead) timer.textContent = --time;
+}, 1000);
+
+// ================= COLLISION =================
+function hit(a, b) {
+ const ax = a.facing === 1 ? a.x + a.w : a.x - 10;
+ return (
+  a.attacking &&
+  ax + 10 > b.x &&
+  ax < b.x + b.w &&
+  a.y + 90 > b.y &&
+  a.y + 50 < b.y + b.h
+ );
+}
+
+// ================= LOOP =================
+let gameRunning = false;
+function animate() {
+ if (!gameRunning) {
+  gameRunning = true;
+ }
+ requestAnimationFrame(animate);
+
+ // Background
+ if (background.complete) {
+  c.drawImage(background, 0, 0, canvas.width, canvas.height);
+ } else {
+  c.fillStyle = "#222";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+ }
+
+ if (!p1 || !p2) return;
+
+ if (!p1.dead && !p2.dead) {
+  p1.vx = 0;
+  p2.vx = 0;
+
+  if (keys.a) p1.vx = -4;
+  if (keys.d) p1.vx = 5;
+  if (keys.j) p2.vx = -5;
+  if (keys.l) p2.vx = 4;
+ }
+
+ p1.update();
+ p2.update();
+ 
+ // Update facing direction
+ updateFacing();
+
+ if (hit(p1, p2)) p2.take(p1.attackDamage);
+ if (hit(p2, p1)) p1.take(p2.attackDamage);
+
+ fireballs.forEach((f, i) => {
+  f.update();
+  const target = f.dir === 1 ? p2 : p1;
+  if (f.hit(target)) {
+   target.take(f.damage);
+   fireballs.splice(i, 1);
+  }
+  if (f.x < 0 || f.x > canvas.width) {
+   fireballs.splice(i, 1);
+  }
+ });
+
+ if (p1.dead || p2.dead) {
+  setTimeout(() => {
+   text.style.display = "flex";
+   text.textContent = p1.dead ? "PLAYER 2 WINS!" : "PLAYER 1 WINS!";
+  }, 1000);
+ }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+
+{ 
+    name:'Samurai',
+    damage: 5,
+    heavyDamage: 6,
+    
+  },
+  { 
+    name:'wizard',
+    damage: 12,
+    heavyDamage: 12,
+    sprites:{
+      idle:{ imageSrc:'./Evil Wizard/sprites/Idle.png', frames:8 },
+      run:{ imageSrc:'./Evil Wizard/sprites/Move.png', frames:8 },
+      jump:{ imageSrc:'./Evil Wizard/sprites/Move.png', frames:8 },
+      fall:{ imageSrc:'./Evil Wizard/sprites/Move.png', frames:8 },
+      heavyAttack:{ imageSrc:'./Evil Wizard/sprites/Attack.png', frames:8 },
+      attack:{ imageSrc:'./Evil Wizard/sprites/Attack.png', frames:8 },
+      takeHit:{ imageSrc:'./Evil Wizard/sprites/Take Hit.png', frames:4 },
+      death:{ imageSrc:'./Evil Wizard/sprites/Death.png', frames:5 }
+    }
+  },
+  { 
+    name:'warrior',
+    damage: 12,
+    heavyDamage: 12,
+    sprites:{
+      idle:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Idle.png', frames:10},
+      run:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Run.png', frames: 6},
+      jump:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Jump.png', frames:2 },
+      fall:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Fall.png', frames:2 },
+      heavyAttack:{ imageSrc:'/Medieval Warrior Pack 3/Sprites/Attack2.png', frames:4 },
+      attack:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Attack1.png', frames:4 },
+      takeHit:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Get Hit.png', frames:3},
+      death:{ imageSrc:'./Medieval Warrior Pack 3/Sprites/Death.png', frames:9 }
+    }
+  },
+  { 
+    name:'Ninja',
+    damage: 3,
+    heavyDamage: 8   ,
+    sprites:{
+      idle:{ imageSrc:'./public/il.png', frames:4 },
+      run:{ imageSrc:'./public/ir.png', frames:8 },
+      jump:{ imageSrc:'./public/ij.png', frames:2 },
+      fall:{ imageSrc:'./public/if.png', frames:2 },
+      attack:{ imageSrc:'./public/at.png', frames:4 },
+      heavyAttack:{ imageSrc:'./public/at2.png', frames:4 },
+      takeHit:{ imageSrc:'./public/it.png', frames:3 },
+      death:{ imageSrc:'./public/kenji/Death.png', frames:7 }
+    }
+  }
+];
